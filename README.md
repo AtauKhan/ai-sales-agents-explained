@@ -21,3 +21,8 @@ Watch five specialist agents hand work to each other:
 5. **Sender** queues the email for a person to approve.
 
 This is a simulation with no real AI or API calls, so it is safe to share and fast to load. The sample companies are invented.
+
+## How-it-works deck
+
+**[Download Sales_Outreach_Toolkit_How_It_Works.pptx](Sales_Outreach_Toolkit_How_It_Works.pptx)** is an 11-slide guide to all five Sales & Outreach tools (lead scoring, cadence planner, cold email builder, pipeline board and this agents guide): how to open each one, how to use it and the logic behind it.
+
