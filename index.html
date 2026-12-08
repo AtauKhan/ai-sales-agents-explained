@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Sales Agents, Explained</title>
+<style>
+  :root { --bg:#0e1116; --card:#161b22; --line:#2a313c; --ink:#e6edf3; --mute:#8b96a5; --a:#7c5cff; --b:#22c55e; --c:#f59e0b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1140px; margin:auto; padding:36px 20px 60px; }
+  h1 { margin:0; font-size:2.1rem; } .mute { color:var(--mute); }
+  h2 { font-size:1.3rem; margin:38px 0 6px; }
+  .types { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; margin-top:16px; }
+  .t { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; cursor:pointer; transition:.15s; }
+  .t:hover, .t.on { border-color:var(--a); }
+  .t .ic { font-size:1.6rem; } .t h3 { margin:6px 0 4px; font-size:1rem; }
+  .t p { margin:0; font-size:.86rem; color:var(--mute); }
+  .detail { background:var(--card); border:1px solid var(--a); border-radius:14px; padding:18px; margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:800px) { .detail { grid-template-columns:1fr; } }
+  .detail h4 { margin:0 0 6px; color:var(--a); font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; }
+  .detail p, .detail li { font-size:.92rem; line-height:1.5; }
+  .flow { display:flex; align-items:stretch; gap:8px; margin-top:16px; flex-wrap:wrap; }
+  .node { flex:1; min-width:150px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; position:relative; transition:.25s; }
+  .node.active { border-color:var(--b); box-shadow:0 0 0 2px rgba(34,197,94,.25); }
+  .node.done { opacity:.75; border-color:#2f5d3e; }
+  .node b { display:block; font-size:.92rem; } .node small { color:var(--mute); font-size:.78rem; }
+  .arrow { align-self:center; color:var(--mute); }
+  .log { background:#0a0d12; border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:14px; font: .85rem/1.6 ui-monospace, Consolas, monospace; min-height:200px; white-space:pre-wrap; }
+  .log .k { color:var(--c); } .log .g { color:var(--b); } .log .p { color:#a78bfa; }
+  .ctrl { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center; }
+  button, select { background:var(--a); color:#fff; border:0; padding:9px 16px; border-radius:9px; cursor:pointer; font-size:.9rem; }
+  select { background:var(--card); border:1px solid var(--line); }
+  button.ghost { background:var(--card); border:1px solid var(--line); }
+  .note { font-size:.8rem; color:var(--mute); margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI Sales Agents, Explained</h1>
+  <div class="mute">An interactive guide to the main types of AI agent, how each one works, and how a team of agents can run a sales outreach pipeline.</div>
+
+  <h2>1 · The main types of AI agent</h2>
+  <div class="mute">Click a card to see how it works and a sales example.</div>
+  <div class="types" id="types"></div>
+  <div class="detail" id="detail"></div>
+
+  <h2>2 · Watch a multi-agent outreach pipeline</h2>
+  <div class="mute">Five specialised agents hand work to each other. Pick a sample lead and press Run. This is a simulation with no real AI calls, so you can see the steps.</div>
+  <div class="ctrl">
+    <select id="lead"></select>
+    <button id="run">▶ Run pipeline</button>
+    <button class="ghost" id="step">Step</button>
+    <button class="ghost" id="reset">Reset</button>
+  </div>
+  <div class="flow" id="flow"></div>
+  <div class="log" id="log"></div>
+  <div class="note">In a real system each agent would be an LLM with tools (web search, CRM, email). A human approves before anything is sent.</div>
+</div>
+<script>
+const TYPES = [
+  { ic: "⚡", n: "Simple reflex agent", s: "If X then Y. Reacts to the current input only.",
+    how: "Follows fixed condition → action rules. It has no memory and does no planning. Fast and predictable, but it can't handle anything its rules don't cover.",
+    ex: "Auto-reply: if an email contains “unsubscribe”, mark the contact Do-Not-Contact. If a form says “quote”, route it to Sales.",
+    loop: ["Sense input", "Match a rule", "Act"] },
+  { ic: "🧠", n: "Model-based agent", s: "Keeps an internal picture of the world.",
+    how: "Stores state (memory) about things it can't see right now, and updates that model with each new observation before deciding.",
+    ex: "Remembers that this lead opened 3 emails and visited the pricing page, so it holds the next email and alerts the sales rep instead.",
+    loop: ["Observe", "Update memory / state", "Decide using state", "Act"] },
+  { ic: "🎯", n: "Goal-based agent", s: "Plans steps to reach a goal.",
+    how: "Given a goal, it searches for a sequence of actions that reaches it, and re-plans when something changes.",
+    ex: "Goal: “book a meeting with the Head of Purchasing at Northwind.” It finds the person, picks a channel, drafts the message and schedules follow-ups.",
+    loop: ["Read the goal", "Plan steps", "Do the next step", "Check progress → re-plan"] },
+  { ic: "⚖️", n: "Utility-based agent", s: "Chooses the action with the best expected value.",
+    how: "Scores each option with a utility function (value × probability − cost) and picks the highest. Good when there are trade-offs.",
+    ex: "With 50 calls possible today, it ranks leads by deal size × win chance ÷ effort and calls the top ones first.",
+    loop: ["List the options", "Score each option", "Pick the maximum", "Act"] },
+  { ic: "📈", n: "Learning agent", s: "Improves from feedback over time.",
+    how: "Has a performance element that acts, and a critic that measures results. A learning element updates its behaviour from that feedback.",
+    ex: "Tests two subject lines, sees which gets more replies, and uses the winner's style for future emails.",
+    loop: ["Act", "Measure the result", "Learn", "Act better"] },
+  { ic: "🛠️", n: "Tool-using LLM agent", s: "A language model that calls tools in a loop.",
+    how: "An LLM reasons step by step and calls tools (search, CRM, calendar, email) until the task is done. This is the ReAct pattern: Reason → Act → Observe.",
+    ex: "“Research Northwind and draft an email.” It searches the web, reads the CRM history, then writes a tailored draft for a human to review.",
+    loop: ["Think", "Call a tool", "Read the result", "Repeat → answer"] },
+  { ic: "🤝", n: "Multi-agent system", s: "Specialist agents working as a team.",
+    how: "Several agents each do one job well and pass results along, often with an orchestrator that coordinates them. Easier to test and control than one giant agent.",
+    ex: "Prospector → Researcher → Writer → Reviewer → Sender, as in the simulation below.",
+    loop: ["Orchestrator splits the task", "Specialists work", "Hand-offs", "Human approves"] },
+];
+const AGENTS = [
+  ["🔎 Prospector", "Finds companies that match the ICP"],
+  ["📚 Researcher", "Collects facts and buying signals"],
+  ["✍️ Writer", "Drafts a personalised email"],
+  ["🛡️ Reviewer", "Checks tone, facts and compliance"],
+  ["📤 Sender", "Queues it for human approval"],
+];
+const LEADS = {
+  "Northwind Snacks (UK, granola)": { c: "Northwind Snacks", who: "Sarah, Head of Purchasing", fit: 88, sig: "launched 3 new granola flavours last month", pain: "small runs with high minimums" },
+  "Blue Harbor Coffee (US, roaster)": { c: "Blue Harbor Coffee", who: "Mike, Operations Lead", fit: 74, sig: "opened a second roastery and is hiring", pain: "valve bags with long lead times" },
+  "Pine & Co (DE, pet food)": { c: "Pine & Co", who: "Anna, Category Manager", fit: 81, sig: "posted about moving to recyclable packaging", pain: "switching to mono-material film" },
+};
+let sel = 0, stepN = 0, timer = null;
+function renderTypes() {
+  document.getElementById('types').innerHTML = TYPES.map((t, i) => `<div class="t ${i === sel ? "on" : ""}" data-i="${i}"><div class="ic">${t.ic}</div><h3>${t.n}</h3><p>${t.s}</p></div>`).join("");
+  const t = TYPES[sel];
+  document.getElementById('detail').innerHTML = `<div><h4>How it works</h4><p>${t.how}</p><h4>Loop</h4><p>${t.loop.join(" → ")}</p></div><div><h4>Sales example</h4><p>${t.ex}</p></div>`;
+}
+document.getElementById('types').onclick = e => { const c = e.target.closest('.t'); if (c) { sel = +c.dataset.i; renderTypes(); } };
+const leadSel = document.getElementById('lead'); leadSel.innerHTML = Object.keys(LEADS).map(k => `<option>${k}</option>`).join("");
+function lines(L) { return [
+  [`<span class="k">[Prospector]</span> Searching companies that match the ICP: food & beverage, 50–500 staff, uses flexible packaging…`, `<span class="g">→ Match: ${L.c}  (fit score ${L.fit}/100)</span>`],
+  [`<span class="k">[Researcher]</span> Tools: web_search("${L.c} news"), crm_lookup("${L.c}")`, `<span class="g">→ Signal: ${L.c} ${L.sig}. Likely pain: ${L.pain}. Contact: ${L.who}.</span>`],
+  [`<span class="k">[Writer]</span> Drafting with the PAS framework…`, `<span class="p">Subject: ${L.c} packaging question\n\nHi ${L.who.split(",")[0]},\nSaw that ${L.c} ${L.sig}. Teams growing that fast often struggle with ${L.pain}.\nWe help by … Worth a 15-minute chat next week?</span>`],
+  [`<span class="k">[Reviewer]</span> Checks: 62 words ✔ · no spam words ✔ · facts match research ✔ · unsubscribe line ✔`, `<span class="g">→ Approved for human review</span>`],
+  [`<span class="k">[Sender]</span> Added to the approval queue. Waiting for a human to click Send. Follow-up booked for day 3.`, `<span class="g">✔ Pipeline complete</span>`],
+]; }
+function renderFlow() {
+  document.getElementById('flow').innerHTML = AGENTS.map(([n, d], i) => `${i ? '<div class="arrow">➜</div>' : ""}<div class="node ${i < stepN ? "done" : i === stepN && stepN < AGENTS.length && timer !== null ? "active" : ""}"><b>${n}</b><small>${d}</small></div>`).join("");
+}
+function doStep() {
+  if (stepN >= AGENTS.length) { clearInterval(timer); timer = null; renderFlow(); return; }
+  const L = LEADS[leadSel.value], [a, b] = lines(L)[stepN];
+  document.getElementById('log').innerHTML += (stepN ? "\n\n" : "") + a + "\n" + b;
+  stepN++; renderFlow();
+  if (stepN >= AGENTS.length) { clearInterval(timer); timer = null; renderFlow(); }
+}
+function reset() { clearInterval(timer); timer = null; stepN = 0; document.getElementById('log').innerHTML = '<span class="mute">Press Run to start…</span>'; renderFlow(); }
+document.getElementById('run').onclick = () => { reset(); document.getElementById('log').innerHTML = ""; timer = setInterval(doStep, 1300); renderFlow(); doStep(); };
+document.getElementById('step').onclick = () => { if (stepN === 0) document.getElementById('log').innerHTML = ""; doStep(); };
+document.getElementById('reset').onclick = reset;
+leadSel.onchange = reset;
+renderTypes(); reset();
+</script>
+</body>
+</html>
